@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Glass PM — Responsive</title>
+  <meta name="description" content="Responsive glassmorphism project management app — localStorage powered, Kanban, calendar, team, reports." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg-1: #071025; --bg-2: #0b1530; --glass: rgba(255,255,255,0.06);
+      --glass-2: rgba(255,255,255,0.04); --muted: #9fb0d0; --txt: #eaf0ff;
+      --brand: #7c9cff; --brand-2: #92f0ff; --success:#40d37a; --warn:#ffb545; --danger:#ff646e;
+      --radius:16px; --shadow: 0 10px 30px rgba(0,0,0,0.36);
+      --gap: 12px; --nav-w: 300px;
+    }
+    [data-theme="light"]{ --bg-1:#f6f9ff; --bg-2:#ffffff; --glass: rgba(0,0,0,0.06); --txt:#071025; --muted:#4b5563; --shadow:0 8px 24px rgba(0,0,0,0.06) }
+
+    *{box-sizing:border-box}
+    html,body,#root{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial; color:var(--txt);
+      background: radial-gradient(800px 600px at 10% 0%, rgba(21,33,60,0.7), transparent 40%), linear-gradient(180deg,var(--bg-1),var(--bg-2));
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; overflow:hidden;
+    }
+
+    /* APP SHELL */
+    .app{display:grid;grid-template-columns:var(--nav-w) 1fr;grid-template-rows:72px 1fr;gap:16px;height:100vh;padding:16px}
+    .glass{background:var(--glass);backdrop-filter:blur(10px) saturate(120%);-webkit-backdrop-filter:blur(10px) saturate(120%);border-radius:var(--radius);border:1px solid rgba(255,255,255,0.06);box-shadow:var(--shadow)}
+
+    header.appbar{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand-2));box-shadow:inset 0 6px 20px rgba(255,255,255,0.12)}
+    h1{margin:0;font-size:16px;letter-spacing:.4px}
+
+    .searchbar{flex:1;position:relative}
+    .searchbar input{width:100%;padding:10px 44px;border-radius:12px;border:1px solid rgba(255,255,255,0.06);background:var(--glass-2);color:var(--txt)}
+    .searchbar svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.7}
+
+    .actions{display:flex;align-items:center;gap:8px}
+    .btn{padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(180deg,rgba(255,255,255,0.04),rgba(255,255,255,0.01));color:var(--txt);cursor:pointer}
+    .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:white;border:none}
+
+    /* SIDEBAR */
+    aside.sidebar{padding:14px;display:flex;flex-direction:column;gap:12px}
+    .nav{display:flex;flex-direction:column;gap:8px}
+    .nav .item{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;cursor:pointer}
+    .nav .item.active{background:var(--glass-2)}
+    .mini{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+
+    /* MAIN */
+    main{padding:14px;overflow:auto}
+    .content{min-height:calc(100vh - 120px)}
+
+    /* GRID */
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+    .kpi{grid-column:span 3}
+    .projects{grid-column:span 8}
+    .todos{grid-column:span 4}
+    .card{padding:14px}
+    .kpi h3{margin:0;color:var(--muted);font-weight:600}
+    .kpi .v{font-size:28px;font-weight:800}
+
+    /* BOARD */
+    .board{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;align-items:start}
+    .column{min-height:240px;padding:12px;border-radius:12px;background:var(--glass-2);border:1px dashed rgba(255,255,255,0.04)}
+    .task{background:var(--glass);padding:10px;border-radius:10px;margin-bottom:10px;border:1px solid rgba(255,255,255,0.06)}
+    .task .meta{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+
+    /* CALENDAR */
+    .calendar{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:110px;gap:10px}
+    .day{padding:8px;border-radius:10px;background:var(--glass-2)}
+
+    /* TEAM */
+    .team-list{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+
+    /* MODAL */
+    .modal-backdrop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.6);z-index:60}
+    .modal{width:min(900px,94vw);max-height:86vh;overflow:auto;padding:18px}
+
+    /* Toast */
+    .toast{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:70}
+    .toast .msg{background:var(--glass);padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06)}
+
+    /* Responsive */
+    @media (max-width:1100px){.kpi{grid-column:span 6}.projects{grid-column:span 12}.todos{grid-column:span 12}.board{grid-template-columns:repeat(2,1fr)} }
+    @media (max-width:800px){
+      .app{grid-template-columns:1fr;grid-template-rows:64px auto 1fr;padding:12px}
+      aside.sidebar{grid-row:2;display:none}
+      header.appbar{padding:10px}
+      .brand h1{display:none}
+      .searchbar{display:none}
+      main{grid-row:3;padding:8px}
+      .board{grid-auto-flow:column;grid-auto-columns:80%;overflow:auto;grid-template-columns:none;padding-bottom:8px}
+      .column{min-width:80%;}
+      .team-list{grid-template-columns:repeat(2,1fr)}
+    }
+    @media (max-width:420px){
+      .board{grid-auto-columns:92%}
+      .column{min-width:92%}
+      .team-list{grid-template-columns:1fr}
+      .actions .btn{padding:8px}
+    }
+
+    /* small utilities */
+    .hide{display:none}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;text-align:left;border-bottom:1px dashed rgba(255,255,255,0.04)}
+
+  </style>
+</head>
+<body>
+  <div id="root" class="app">
+    <header class="appbar glass">
+      <div class="brand">
+        <button id="hamburger" class="btn" title="Toggle menu">☰</button>
+        <div class="logo" aria-hidden="true"></div>
+        <h1>Glass PM</h1>
+      </div>
+
+      <div class="searchbar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M21 21L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.5"/></svg>
+        <input id="globalSearch" placeholder="Search projects, tasks, people (/)" />
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="themeToggle">Theme</button>
+        <button class="btn" id="exportBtn">Export</button>
+        <label class="btn" for="importFile">Import<input id="importFile" type="file" accept="application/json" style="display:none"></label>
+        <button class="btn primary" id="newTaskBtn">+ Task</button>
+      </div>
+    </header>
+
+    <aside class="sidebar glass" id="sidebar">
+      <nav class="nav" id="nav">
+        <div class="item active" data-view="dashboard">🏠 Dashboard</div>
+        <div class="item" data-view="projects">📁 Projects</div>
+        <div class="item" data-view="board">🗂 Board</div>
+        <div class="item" data-view="calendar">📅 Calendar</div>
+        <div class="item" data-view="reports">📊 Reports</div>
+        <div class="item" data-view="team">👥 Team</div>
+        <div class="item" data-view="settings">⚙️ Settings</div>
+      </nav>
+
+      <div class="mini">
+        <button class="btn" id="quickProject">+ Project</button>
+        <button class="btn" id="quickMember">+ Member</button>
+        <button class="btn" id="dueToday">Due Today</button>
+      </div>
+    </aside>
+
+    <main class="glass">
+      <div class="content" id="view"></div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal glass" role="dialog" aria-modal="true"><div id="modalContent"></div></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  // ---------- state + localStorage ----------
+  const defaultState = () => ({ projects:[], tasks:[], members:[], settings:{theme:'dark'} });
+  const DB_KEY = 'glasspm.responsive.v1';
+  function load(){ try{ return JSON.parse(localStorage.getItem(DB_KEY)) || seed() } catch(e){ return seed() } }
+  function saveState(){ localStorage.setItem(DB_KEY, JSON.stringify(state)); }
+
+  function seed(){ const s = defaultState(); s.members = [ {id:uid(),name:'Shadrack Amoafo',role:'Product Owner',email:'shadrack@example.com'} ]; s.projects=[{id:uid(),name:'Example Project',client:'Acme',status:'Active',start:today(-10),end:today(30),ownerId:s.members[0].id,description:'Demo project'}]; s.tasks=[ mkTask(s.projects[0].id,'Kickoff meeting','Initial sync','Backlog','High',today(2),s.members[0].id,[]) ]; return s }
+
+  function uid(){ return Math.random().toString(36).slice(2,9) }
+  function today(delta=0){ const d=new Date(); d.setDate(d.getDate()+delta); return d.toISOString().slice(0,10) }
+  function mkTask(projectId,title,description,status,priority,due,assigneeId,tags){ return {id:uid(),projectId,title,description,status,priority,due,assigneeId,tags,checklist:[],comments:[]} }
+
+  let state = load();
+
+  // ---------- DOM helpers ----------
+  const $=s=>document.querySelector(s); const $$=s=>Array.from(document.querySelectorAll(s));
+  function htmlEscape(s){ return String(s||'').replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[m])) }
+
+  // ---------- UI helpers ----------
+  function toast(msg){ const t=document.createElement('div'); t.className='msg'; t.textContent=msg; $('#toast').appendChild(t); setTimeout(()=>t.remove(),3600); }
+  function openModal(contentHtml){ $('#modalContent').innerHTML=contentHtml; $('#modalBackdrop').style.display='flex'; }
+  function closeModal(){ $('#modalBackdrop').style.display='none'; $('#modalContent').innerHTML=''; }
+
+  function applyTheme(){ if(state.settings.theme==='light') document.documentElement.setAttribute('data-theme','light'); else document.documentElement.removeAttribute('data-theme'); }
+  applyTheme();
+
+  // ---------- views registry ----------
+  const VIEWS = { dashboard:renderDashboard, projects:renderProjects, board:renderBoard, calendar:renderCalendar, reports:renderReports, team:renderTeam, settings:renderSettings };
+  let currentView='dashboard';
+  function setView(v){ currentView=v; $('#view').innerHTML = VIEWS[v](); highlightNav(); bindViewEvents(); saveState(); }
+  function highlightNav(){ $$('#nav .item').forEach(i=>i.classList.toggle('active', i.dataset.view===currentView)); }
+
+  // ---------- render functions ----------
+  function renderDashboard(){
+    const total=state.tasks.length; const done=state.tasks.filter(t=>t.status==='Done').length; const dueSoon=state.tasks.filter(t=>daysLeft(t.due)<=7 && t.status!=='Done').length; const projectsCount=state.projects.length;
+    const projectsRows = state.projects.slice(0,6).map(p=>`<tr><td><strong>${htmlEscape(p.name)}</strong><div style="font-size:12px;color:var(--muted)">${htmlEscape(p.client)}</div></td><td>${badge(p.status)}</td><td>${fmtDate(p.start)} — ${fmtDate(p.end)}</td><td>${htmlEscape((state.members.find(m=>m.id===p.ownerId)||{}).name||'—')}</td><td><button class="btn" data-open-project="${p.id}">Open</button></td></tr>`).join('');
+    const todos = state.tasks.filter(t=>t.status!=='Done').sort((a,b)=>a.due.localeCompare(b.due)).slice(0,6).map(t=>`<div class="todo-item"><input type="checkbox" data-toggle-done="${t.id}" ${t.status==='Done'?'checked':''}/><div style="flex:1"><div><strong>${htmlEscape(t.title)}</strong> ${priorityPill(t.priority)}</div><div style="font-size:12px;color:var(--muted)">${htmlEscape((state.projects.find(p=>p.id===t.projectId)||{}).name||'')} • Due ${fmtDate(t.due)}</div></div><button class="btn" data-open-task="${t.id}">Detail</button></div>`).join('');
+    return `
+      <div class="grid">
+        <div class="card glass kpi"><h3>Total Tasks</h3><div class="v">${total}</div></div>
+        <div class="card glass kpi"><h3>Completed</h3><div class="v">${done}</div></div>
+        <div class="card glass kpi"><h3>Due ≤ 7 days</h3><div class="v">${dueSoon}</div></div>
+        <div class="card glass kpi"><h3>Projects</h3><div class="v">${projectsCount}</div></div>
+
+        <div class="card glass projects"><div class="board-header"><h3 style="margin:0">Projects</h3><div><button class="btn" id="addProject">New Project</button></div></div><table><thead><tr><th>Name</th><th>Status</th><th>Timeline</th><th>Owner</th><th></th></tr></thead><tbody>${projectsRows}</tbody></table></div>
+
+        <div class="card glass todos"><div class="board-header"><h3 style="margin:0">My Tasks</h3><button class="btn" id="newTaskInline">Add Task</button></div>${todos||'<div style="opacity:.7">No tasks pending ✔️</div>'}</div>
+      </div>`;
+  }
+
+  function renderProjects(){ const list = state.projects.map(p=>`<div class="card glass" style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-weight:700">${htmlEscape(p.name)}</div><div style="font-size:12px;color:var(--muted)">${htmlEscape(p.client)} • ${fmtDate(p.start)} — ${fmtDate(p.end)}</div></div><div style="display:flex;gap:8px;align-items:center">${badge(p.status)}<button class="btn" data-open-project="${p.id}">Open</button><button class="btn" data-edit-project="${p.id}">Edit</button><button class="btn" data-del-project="${p.id}">Delete</button></div></div>`).join(''); return `<div class="board-header"><h3 style="margin:0">Projects</h3><div><button class="btn" id="addProject">New Project</button></div></div><div style="display:flex;flex-direction:column;gap:10px">${list}</div>` }
+
+  function renderBoard(){ const pid = state.projects[0]?.id || ''; const options = state.projects.map(p=>`<option value="${p.id}">${htmlEscape(p.name)}</option>`).join(''); const cols=['Backlog','In Progress','Review','Done']; const colsHtml = cols.map(c=>{ const tasks = state.tasks.filter(t=>t.projectId===pid && t.status===c).map(t=>taskCard(t)).join(''); return `<div class="column" data-col="${c}" ondragover="event.preventDefault()" ondrop="onDrop(event,'${c}','${pid}')"><h4 style="display:flex;align-items:center;justify-content:space-between">${c} <span class="badge">${state.tasks.filter(t=>t.projectId===pid && t.status===c).length}</span><button class="btn" onclick="openTaskForm('${pid}','${c}')">＋</button></h4><div>${tasks}</div></div>` }).join(''); return `<div class="board-header"><div style="display:flex;gap:10px;align-items:center"><h3 style="margin:0">Board</h3><select id="boardProject">${options}</select></div><div><button class="btn" id="newTaskInline">New Task</button></div></div><div class="board">${colsHtml}</div>` }
+
+  function renderCalendar(){ const now=new Date(); const y=now.getFullYear(); const m=now.getMonth(); const first=new Date(y,m,1); const startDay=first.getDay(); const daysInMonth=new Date(y,m+1,0).getDate(); let cells=''; for(let i=0;i<startDay;i++) cells += `<div></div>`; for(let d=1; d<=daysInMonth; d++){ const iso=new Date(y,m,d).toISOString().slice(0,10); const items=state.tasks.filter(t=>t.due===iso).map(t=>`<div class="event">${htmlEscape(t.title)} (${priorityIcon(t.priority)})</div>`).join(''); cells += `<div class="day"><div class="d">${d}</div>${items}</div>` } return `<div class="calendar-toolbar"><h3 style="margin:0">Calendar — ${now.toLocaleString(undefined,{month:'long',year:'numeric'})}</h3><div><button class="btn" id="newTaskInline">Add Task</button></div></div><div class="calendar">${cells}</div>` }
+
+  function renderReports(){ const perProject=aggregateByProject(); const perStatus=aggregateByStatus(); return `<div class="grid"><div class="card glass" style="grid-column:span 6"><h3>Tasks by Project</h3><div class="chart">${barChart(perProject)}</div></div><div class="card glass" style="grid-column:span 6"><h3>Tasks by Status</h3><div class="chart">${barChart(perStatus)}</div></div></div>` }
+
+  function renderTeam(){ const list = state.members.map(m=>`<div class="member"><div style="width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand-2));"></div><div style="flex:1"><div style="font-weight:700">${htmlEscape(m.name)}</div><div style="font-size:12px;color:var(--muted)">${htmlEscape(m.role)} • ${htmlEscape(m.email)}</div></div><div style="display:flex;gap:6px"><button class="btn" data-edit-member="${m.id}">Edit</button><button class="btn" data-del-member="${m.id}">Remove</button></div></div>`).join(''); return `<div class="board-header"><h3 style="margin:0">Team</h3><button class="btn" id="addMember">Add Member</button></div><div class="team-list">${list}</div>` }
+
+  function renderSettings(){ return `<div class="grid"><div class="card glass" style="grid-column:span 6"><h3>Preferences</h3><div class="row"><div class="field"><label>Theme</label><select id="setTheme"><option value="dark" ${state.settings.theme==='dark'?'selected':''}>Dark</option><option value="light" ${state.settings.theme==='light'?'selected':''}>Light</option></select></div><div class="field"><label>Data</label><button class="btn" id="resetData">Reset Demo</button></div></div><div style="margin-top:10px"><button class="btn" id="exportBtn2">Export JSON</button><label class="btn" for="importFile2">Import JSON<input id="importFile2" type="file" accept="application/json" style="display:none"></label></div></div><div class="card glass" style="grid-column:span 6"><h3>Shortcuts</h3><ul><li><code>/</code> Focus search</li><li><code>T</code> Toggle theme</li><li><code>N</code> New task</li></ul></div></div>` }
+
+  // ---------- small helpers ----------
+  function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}) }
+  function daysLeft(iso){ const a=new Date(iso+'T00:00:00'); const b=new Date(); return Math.ceil((a-b)/86400000) }
+  function badge(s){ const color = s==='Active'? '--success': s==='Planning'?'--brand':'--muted'; return `<span style="padding:6px 10px;border-radius:999px;background:linear-gradient(135deg,var(--brand)22,var(--brand-2)11);font-size:12px">${htmlEscape(s)}</span>` }
+  function priorityPill(p){ const c=p==='High'?'var(--danger)':p==='Medium'?'var(--warn)':'var(--success)'; return `<span style="padding:4px 8px;border-radius:999px;border:1px solid ${c};color:${c};font-size:12px">${htmlEscape(p)}</span>` }
+  function priorityIcon(p){ return p==='High'?'🔥':p==='Medium'?'⚡':'🟢' }
+  function projectById(id){ return state.projects.find(x=>x.id===id) }
+
+  function aggregateByProject(){ const map={}; state.tasks.forEach(t=>{ const n = projectById(t.projectId)?.name || '—'; map[n] = (map[n]||0) + 1 }); return map }
+  function aggregateByStatus(){ const map={}; state.tasks.forEach(t=> map[t.status] = (map[t.status]||0) + 1); return map }
+  function barChart(entries){ const data = Object.entries(entries); if(!data.length) return '<div style="opacity:.6">No data</div>'; const max=Math.max(1,...data.map(x=>x[1])); const bw=28,gap=18; const w=data.length*(bw+gap)+gap; const h=200; let x=gap; let bars=''; for(const [k,v] of data){ const bh=Math.round((v/max)*(h-40)); bars+=`<g><rect x="${x}" y="${h-bh}" width="${bw}" height="${bh}" rx="8" fill="url(#g)"/></g><text x="${x+bw/2}" y="${h+14}" text-anchor="middle" font-size="10" fill="var(--muted)">${htmlEscape(k.slice(0,10))}</text><text x="${x+bw/2}" y="${h-bh-6}" text-anchor="middle" font-size="12">${v}</text>`; x+=bw+gap } return `<svg viewBox="0 0 ${w} ${h+20}" preserveAspectRatio="xMinYMin"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0%" stop-color="var(--brand)"/><stop offset="100%" stop-color="var(--brand-2)"/></linearGradient></defs><g transform="translate(0,0)">${bars}</g></svg>` }
+
+  function taskCard(t){ return `<div class="task" draggable="true" ondragstart="onDrag(event,'${t.id}')"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700">${htmlEscape(t.title)}</div>${priorityPill(t.priority)}</div><div class="meta"><span>${fmtDate(t.due)} • ${htmlEscape((state.members.find(m=>m.id===t.assigneeId)||{}).name||'Unassigned')}</span><div><button class="btn" data-open-task="${t.id}">Open</button></div></div></div>` }
+
+  // ---------- bindings ----------
+  function bindShell(){ $('#hamburger').onclick = ()=>{ const s = $('#sidebar'); s.style.display = s.style.display==='none'?'flex':'none'; }
+    $('#themeToggle').onclick = ()=>{ state.settings.theme = state.settings.theme==='dark'?'light':'dark'; applyTheme(); saveState(); }
+    $('#exportBtn').onclick = exportData; $('#importFile').onchange = importData;
+    $('#newTaskBtn').onclick = ()=> openTaskForm(); $('#quickProject').onclick = ()=> openProjectForm(); $('#quickMember').onclick = ()=> openMemberForm(); $('#dueToday').onclick = notifyToday;
+    document.addEventListener('keydown', e=>{ if(e.key==='/' && document.activeElement.tagName!=='INPUT' && document.activeElement.tagName!=='TEXTAREA'){ e.preventDefault(); $('#globalSearch').focus() } if(e.key.toLowerCase()==='t'){ state.settings.theme = state.settings.theme==='dark'?'light':'dark'; applyTheme(); saveState() } if(e.key.toLowerCase()==='n'){ openTaskForm() } if(e.key==='Escape'){ closeModal() } });
+    $('#globalSearch').addEventListener('input', globalSearch);
+    $$('#nav .item').forEach(i=>i.onclick = ()=> setView(i.dataset.view));
+  }
+
+  function bindViewEvents(){ $$('#view [data-open-project]')?.forEach(b=>b.onclick = ()=> openProject(b.getAttribute('data-open-project')));
+    $$('#view [data-open-task]')?.forEach(b=>b.onclick = ()=> openTask(b.getAttribute('data-open-task')));
+    $$('#view [data-toggle-done]')?.forEach(cb=>cb.onchange = ()=> toggleDone(cb.getAttribute('data-toggle-done'), cb.checked));
+    $('#addProject')?.addEventListener('click', ()=> openProjectForm()); $('#newTaskInline')?.addEventListener('click', ()=> openTaskForm());
+    $$('#view [data-edit-project]')?.forEach(b=>b.onclick = ()=> openProjectForm(b.getAttribute('data-edit-project')));
+    $$('#view [data-del-project]')?.forEach(b=>b.onclick = ()=> delProject(b.getAttribute('data-del-project')));
+    $('#boardProject')?.addEventListener('change', e=> switchBoardProject(e.target.value));
+    $('#addMember')?.addEventListener('click', ()=> openMemberForm()); $$('#view [data-edit-member]')?.forEach(b=>b.onclick = ()=> openMemberForm(b.getAttribute('data-edit-member'))); $$('#view [data-del-member]')?.forEach(b=>b.onclick = ()=> delMember(b.getAttribute('data-del-member')));
+    $('#setTheme')?.addEventListener('change', e=>{ state.settings.theme = e.target.value; applyTheme(); saveState() }); $('#resetData')?.addEventListener('click', ()=>{ state = seed(); saveState(); setView('dashboard'); toast('Demo data restored') });
+  }
+
+  // ---------- actions ----------
+  function openProject(id){ if(!id) return; setView('board'); setTimeout(()=>{ $('#boardProject').value = id; switchBoardProject(id); },40) }
+  function openTask(id){ const t = state.tasks.find(x=>x.id===id); if(!t) return; openModal(taskDetailTemplate(t)); bindTaskDetail(t.id); }
+  function toggleDone(id, checked){ const t=state.tasks.find(x=>x.id===id); if(!t) return; t.status = checked?'Done':'Backlog'; saveState(); setView(currentView); }
+  function switchBoardProject(id){ const cols = $$('#view .column'); cols.forEach(col=>{ const status=col.getAttribute('data-col'); const tasks = state.tasks.filter(t=>t.projectId===id && t.status===status); col.querySelector('h4 .badge').textContent = tasks.length; col.querySelector('div').innerHTML = tasks.map(t=>taskCard(t)).join(''); col.querySelectorAll('[data-open-task]')?.forEach(b=>b.onclick = ()=> openTask(b.getAttribute('data-open-task'))); }) }
+
+  // drag/drop
+  let dragTaskId=null; window.onDrag = (e,id)=>{ dragTaskId=id; e.dataTransfer.setData('text/plain',id) }
+  window.onDrop = (e,status,projectId)=>{ const id = e.dataTransfer.getData('text/plain') || dragTaskId; const t=state.tasks.find(x=>x.id===id); if(!t) return; t.status=status; if(projectId) t.projectId = projectId; saveState(); switchBoardProject(projectId||t.projectId) }
+
+  // search
+  function globalSearch(e){ const q=e.target.value.toLowerCase().trim(); if(!q) return; const mt = state.tasks.find(t=>t.title.toLowerCase().includes(q) || (t.description||'').toLowerCase().includes(q)); if(mt){ openTask(mt.id); return } const mp = state.projects.find(p=>p.name.toLowerCase().includes(q)); if(mp){ openProject(mp.id); return } }
+
+  // forms
+  function openProjectForm(id){ const p = state.projects.find(x=>x.id===id) || {name:'',client:'',status:'Planning',start:today(),end:today(30),ownerId:state.members[0]?.id,description:''}; openModal(`<h3>${id?'Edit':'New'} Project</h3><div class="row"><div class="field"><label>Name</label><input id="p_name" value="${htmlEscape(p.name)}"></div><div class="field"><label>Client</label><input id="p_client" value="${htmlEscape(p.client)}"></div></div><div class="row"><div class="field"><label>Status</label><select id="p_status"><option>Planning</option><option ${p.status==='Active'?'selected':''}>Active</option><option ${p.status==='On Hold'?'selected':''}>On Hold</option><option ${p.status==='Archived'?'selected':''}>Archived</option></select></div><div class="field"><label>Owner</label><select id="p_owner">${state.members.map(m=>`<option value="${m.id}" ${m.id===p.ownerId?'selected':''}>${htmlEscape(m.name)}</option>`).join('')}</select></div></div><div class="row"><div class="field"><label>Start</label><input type="date" id="p_start" value="${p.start}"></div><div class="field"><label>End</label><input type="date" id="p_end" value="${p.end}"></div></div><div class="field"><label>Description</label><textarea id="p_desc">${htmlEscape(p.description)}</textarea></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" id="cancelModal">Cancel</button><button class="btn primary" id="saveProject">Save</button></div>`); $('#cancelModal').onclick = closeModal; $('#saveProject').onclick = ()=>{ const data={name:$('#p_name').value.trim(),client:$('#p_client').value.trim(),status:$('#p_status').value,start:$('#p_start').value,end:$('#p_end').value,ownerId:$('#p_owner').value,description:$('#p_desc').value}; if(!data.name){ toast('Project name required'); return } if(id){ Object.assign(state.projects.find(x=>x.id===id), data) } else { state.projects.unshift(Object.assign({id:uid()},data)) } saveState(); closeModal(); setView('projects') } }
+
+  function openTaskForm(projectId='', status='Backlog'){ const p = projectId || (state.projects[0]?.id||''); openModal(`<h3>New Task</h3><div class="row"><div class="field"><label>Project</label><select id="t_project">${state.projects.map(x=>`<option value="${x.id}" ${x.id===p?'selected':''}>${htmlEscape(x.name)}</option>`).join('')}</select></div><div class="field"><label>Status</label><select id="t_status"><option ${status==='Backlog'?'selected':''}>Backlog</option><option ${status==='In Progress'?'selected':''}>In Progress</option><option ${status==='Review'?'selected':''}>Review</option><option ${status==='Done'?'selected':''}>Done</option></select></div></div><div class="field"><label>Title</label><input id="t_title" placeholder="Summary"></div><div class="field"><label>Description</label><textarea id="t_desc" rows="4"></textarea></div><div class="row"><div class="field"><label>Priority</label><select id="t_priority"><option>Low</option><option>Medium</option><option selected>High</option></select></div><div class="field"><label>Due</label><input type="date" id="t_due" value="${today(7)}"></div><div class="field"><label>Assignee</label><select id="t_assignee">${state.members.map(m=>`<option value="${m.id}">${htmlEscape(m.name)}</option>`).join('')}</select></div></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" id="cancelModal">Cancel</button><button class="btn primary" id="createTask">Create</button></div>`); $('#cancelModal').onclick = closeModal; $('#createTask').onclick = ()=>{ const t = mkTask($('#t_project').value, $('#t_title').value.trim(), $('#t_desc').value, $('#t_status').value, $('#t_priority').value, $('#t_due').value, $('#t_assignee').value,[]); if(!t.title){ toast('Title required'); return } state.tasks.unshift(t); saveState(); closeModal(); setView('board') } }
+
+  function taskDetailTemplate(t){ const checklist = (t.checklist||[]).map((c,i)=>`<div class="todo-item"><input type="checkbox" data-ck="${i}" ${c.done?'checked':''}/> <input data-ckt="${i}" value="${htmlEscape(c.t)}" style="flex:1;background:transparent;border:none;color:inherit"></div>`).join(''); const comments=(t.comments||[]).map(c=>`<div style="padding:8px;background:var(--glass-2);border-radius:8px;margin-bottom:6px"><div style="font-weight:700">${htmlEscape((state.members.find(m=>m.id===c.by)||{}).name||'Someone')}</div><div style="font-size:12px;color:var(--muted)">${new Date(c.at).toLocaleString()}</div><div style="margin-top:6px">${htmlEscape(c.t)}</div></div>`).join(''); return `<h3>Task — ${htmlEscape(t.title)}</h3><div class="row"><div class="field"><label>Status</label><select id="d_status"><option ${t.status==='Backlog'?'selected':''}>Backlog</option><option ${t.status==='In Progress'?'selected':''}>In Progress</option><option ${t.status==='Review'?'selected':''}>Review</option><option ${t.status==='Done'?'selected':''}>Done</option></select></div><div class="field"><label>Priority</label><select id="d_priority"><option ${t.priority==='Low'?'selected':''}>Low</option><option ${t.priority==='Medium'?'selected':''}>Medium</option><option ${t.priority==='High'?'selected':''}>High</option></select></div><div class="field"><label>Assignee</label><select id="d_assignee">${state.members.map(m=>`<option value="${m.id}" ${m.id===t.assigneeId?'selected':''}>${htmlEscape(m.name)}</option>`).join('')}</select></div><div class="field"><label>Due</label><input type="date" id="d_due" value="${t.due}"></div></div><div class="field"><label>Title</label><input id="d_title" value="${htmlEscape(t.title)}"></div><div class="field"><label>Description</label><textarea id="d_desc" rows="4">${htmlEscape(t.description||'')}</textarea></div><h4>Checklist</h4><div id="cklist">${checklist}</div><div style="display:flex;gap:8px;margin-top:6px"><input id="ck_new" placeholder="Add checklist item" style="flex:1;padding:10px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.04)"><button class="btn" id="ck_add">Add</button></div><h4 style="margin-top:14px">Comments</h4><div id="comments">${comments||'<div style="opacity:.7">No comments</div>'}</div><div class="row"><div class="field"><input id="c_new" placeholder="Write a comment"></div><button class="btn" id="c_add">Send</button></div><div style="display:flex;justify-content:space-between;margin-top:12px"><button class="btn" id="deleteTask" style="background:linear-gradient(135deg,rgba(255,100,110,.18),rgba(255,100,110,.08))">Delete</button><div style="display:flex;gap:8px"><button class="btn" id="cancelModal">Close</button><button class="btn primary" id="saveTask">Save</button></div></div>` }
+
+  function bindTaskDetail(id){ const t = state.tasks.find(x=>x.id===id); if(!t) return; $('#cancelModal').onclick = closeModal; $('#deleteTask').onclick = ()=>{ if(confirm('Delete this task?')){ state.tasks = state.tasks.filter(x=>x.id!==id); saveState(); closeModal(); setView('board') } }; $('#saveTask').onclick = ()=>{ Object.assign(t,{ status:$('#d_status').value, priority:$('#d_priority').value, assigneeId:$('#d_assignee').value, due:$('#d_due').value, title:$('#d_title').value.trim(), description:$('#d_desc').value }); saveState(); closeModal(); setView('board') }; $('#ck_add').onclick = ()=>{ const v=$('#ck_new').value.trim(); if(!v) return; t.checklist=t.checklist||[]; t.checklist.push({t:v,done:false}); saveState(); openTask(id) }; $$('#modalContent [data-ck]')?.forEach(cb=>cb.onchange = ()=>{ const i=+cb.getAttribute('data-ck'); t.checklist[i].done = cb.checked; saveState() }); $$('#modalContent [data-ckt]')?.forEach(inp=>inp.onchange = ()=>{ const i=+inp.getAttribute('data-ckt'); t.checklist[i].t = inp.value; saveState() }); $('#c_add').onclick = ()=>{ const v=$('#c_new').value.trim(); if(!v) return; t.comments = t.comments||[]; t.comments.push({t:v,at:new Date().toISOString(),by:state.members[0]?.id}); saveState(); openTask(id) } }
+
+  function openMemberForm(id=''){ const m = state.members.find(x=>x.id===id) || {name:'',role:'',email:''}; openModal(`<h3>${id?'Edit':'Add'} Member</h3><div class="row"><div class="field"><label>Name</label><input id="m_name" value="${htmlEscape(m.name)}"></div><div class="field"><label>Role</label><input id="m_role" value="${htmlEscape(m.role)}"></div></div><div class="field"><label>Email</label><input id="m_email" value="${htmlEscape(m.email)}"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><button class="btn" id="cancelModal">Cancel</button><button class="btn primary" id="saveMember">Save</button></div>`); $('#cancelModal').onclick = closeModal; $('#saveMember').onclick = ()=>{ const data={name:$('#m_name').value.trim(),role:$('#m_role').value.trim(),email:$('#m_email').value.trim()}; if(!data.name){ toast('Name required'); return } if(id){ Object.assign(state.members.find(x=>x.id===id), data) } else { state.members.unshift(Object.assign({id:uid()},data)) } saveState(); closeModal(); setView('team') } }
+
+  function delProject(id){ if(!confirm('Delete project and tasks?')) return; state.tasks = state.tasks.filter(t=>t.projectId!==id); state.projects = state.projects.filter(p=>p.id!==id); saveState(); setView('projects') }
+  function delMember(id){ if(!confirm('Remove member?')) return; state.tasks.forEach(t=>{ if(t.assigneeId===id) t.assigneeId=null }); state.members = state.members.filter(m=>m.id!==id); saveState(); setView('team') }
+
+  function exportData(){ const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`glasspm-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(url) }
+  function importData(e){ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=ev=>{ try{ const d=JSON.parse(ev.target.result); state = Object.assign(defaultState(), d); saveState(); setView('dashboard'); toast('Data imported') }catch(err){ toast('Invalid JSON') } }; r.readAsText(f) }
+
+  function notifyToday(){ const iso = today(0); const due = state.tasks.filter(t=>t.due===iso && t.status!=='Done'); if(!due.length) return toast('No tasks due today'); due.forEach(t=>toast(`Due today: ${t.title} — ${(projectById(t.projectId)||{}).name||''}`)) }
+
+  // ---------- init ----------
+  bindShell(); setView('dashboard'); setTimeout(()=>toast('Glass PM — responsive version ready. Local storage enabled.'),700);
+
+  // ---------- expose for drag handlers inside markup ----------
+  window.onDrag = window.onDrag; window.onDrop = window.onDrop; window.openTaskForm = openTaskForm; window.openProjectForm = openProjectForm; window.openTask = openTask;
+
+
+  function checkScreenSize() {
+        if (window.innerWidth < 768) {
+            document.body.innerHTML = `
+                <div style="
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    height: 100vh;
+                    background-color: #111;
+                    color: white;
+                    text-align: center;
+                    font-size: 1.5rem;
+                    padding: 20px;
+                ">
+                    Please view this on your computer or a larger screen.
+                </div>
+            `;
+        }
+    }
+
+    window.addEventListener("load", checkScreenSize);
+    window.addEventListener("resize", checkScreenSize);
+  </script>
+</body>
+</html>
